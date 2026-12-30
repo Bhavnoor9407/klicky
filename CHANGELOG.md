@@ -8,6 +8,17 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Show assignment durations in the contributor tracker and refresh twice daily ([#523](https://github.com/Muneer320/klicky/issues/523)).
+- Document the published WinGet package and add its Windows install, upgrade and removal commands to the website ([#93](https://github.com/Muneer320/klicky/issues/93)).
+
+- Improve issue and pull request templates for reproducibility, verification, documentation impact and contributor ownership guidance ([#507](https://github.com/Muneer320/klicky/issues/507)).
+
+- Add an illustrated native macOS menu bar walkthrough with screenshots for the main menu, Sound Pack submenu, and Audio Output submenu ([#388](https://github.com/Muneer320/klicky/issues/388), [#504](https://github.com/Muneer320/klicky/pull/504)).
+
+- Define how per-key overrides resolve against a prepared pack in memory. Playback remains unchanged ([#508](https://github.com/Muneer320/klicky/issues/508)).
+
+- Document macOS Shortcuts actions for Pause and Resume, including executable paths, optional keyboard shortcuts, playback verification and removal ([#382](https://github.com/Muneer320/klicky/issues/382)).
+
 - Snooze key sounds from the Windows tray for a preset or custom duration and see which quiet reasons remain active ([#466](https://github.com/Muneer320/klicky/issues/466)).
 
 - Add opt-in bounded sound-pack loading for Linux and macOS playback with the `pack-prototype` Cargo feature. Default playback and offline validation are unchanged ([#415](https://github.com/Muneer320/klicky/issues/415)).
@@ -66,9 +77,13 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Restore current Arch Linux package builds by depending on the split `libgcc` runtime instead of `gcc-libs` ([#534](https://github.com/Muneer320/klicky/issues/534)).
+
+- Use standard JavaScript modules for the Omarchy audio and update helpers so CodeQL can analyze them without Qt-specific parse warnings ([#525](https://github.com/Muneer320/klicky/issues/525)).
+
 - Clear macOS menu status errors when polling recovers and keep explicit action failures visible ([#506](https://github.com/Muneer320/klicky/issues/506)).
 
-- Limit Edge asset metadata to filenames, sizes and hashes and derive the public revision from the verified checkout ([#505](https://github.com/Muneer320/klicky/pull/505)).
+- Limit Edge asset metadata to filenames, sizes and hashes, derive the public revision directly from Git and verify the run, attempt and tree before unpacking each platform payload ([#505](https://github.com/Muneer320/klicky/pull/505), [#498](https://github.com/Muneer320/klicky/issues/498)).
 
 - Reject quiet CLI replies that contradict a Snooze request or cancellation ([#489](https://github.com/Muneer320/klicky/issues/489)).
 
