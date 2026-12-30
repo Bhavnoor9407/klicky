@@ -203,6 +203,7 @@ struct State {
     quiet: Option<snooze::Request>,
     prompt: Option<HWND>,
     quiet_error: Option<String>,
+    session_notice: Option<String>,
     refreshing: bool,
     checking_updates: bool,
     update_check: Option<crate::update::Check>,
@@ -296,6 +297,7 @@ fn run_ui(paths: Paths, controller: Controller) -> Result<()> {
         quiet: None,
         prompt: None,
         quiet_error: None,
+        session_notice: None,
         refreshing: true,
         checking_updates: false,
         update_check: None,
@@ -443,6 +445,12 @@ unsafe extern "system" fn window_proc(
     }
 }
 
+fn interrupt_quiet(state: &mut State) {
+    if let Some(notice) = snooze::interrupt(&mut state.quiet) {
+        state.session_notice = Some(notice);
+    }
+}
+
 fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
     let taskbar = state_ref(hwnd).borrow().taskbar_created;
     if message == taskbar {
@@ -458,6 +466,7 @@ fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
             let controller = {
                 let mut state = state_ref(hwnd).borrow_mut();
                 state.session.ending(true);
+                interrupt_quiet(&mut state);
                 state.controller.clone()
             };
             controller.set_desktop_active(false);
@@ -487,7 +496,7 @@ fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
                     return Some(LRESULT(1));
                 }
                 if !state.session.active() {
-                    state.quiet = None;
+                    interrupt_quiet(&mut state);
                     if state.menu_open {
                         unsafe {
                             let _ =
