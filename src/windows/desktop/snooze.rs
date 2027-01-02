@@ -345,6 +345,25 @@ mod tests {
         assert_eq!(duration("1"), Some(1));
         assert_eq!(duration("1440"), Some(1440));
     }
+
+    fn snooze_summary(remaining_ms: u64) -> String {
+        let mut quiet = crate::quiet::QuietState::default();
+        quiet
+            .apply(&Quiet::Snooze { minutes: 5 }, Duration::ZERO)
+            .unwrap();
+        summary(&quiet.status(Duration::from_millis(300_000 - remaining_ms)))
+    }
+
+    #[test]
+    fn summary_uses_seconds_at_exactly_one_minute() {
+        assert_eq!(snooze_summary(60_000), "Quiet: Snooze (60 sec left)");
+    }
+
+    #[test]
+    fn summary_rounds_up_to_minutes_just_above_one_minute() {
+        assert_eq!(snooze_summary(60_001), "Quiet: Snooze (2 min left)");
+    }
+
     #[test]
     fn replacement_resume_and_cancel_preserve_other_reasons() {
         let mut quiet = crate::quiet::QuietState::new(true);
