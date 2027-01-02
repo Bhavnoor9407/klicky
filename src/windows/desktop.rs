@@ -466,10 +466,10 @@ fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
             let controller = {
                 let mut state = state_ref(hwnd).borrow_mut();
                 state.session.ending(true);
-                interrupt_quiet(&mut state);
                 state.controller.clone()
             };
             controller.set_desktop_active(false);
+            interrupt_quiet(&mut state_ref(hwnd).borrow_mut());
             return Some(LRESULT(1));
         }
         WM_ENDSESSION => {
@@ -485,7 +485,7 @@ fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
             }
         }
         WM_WTSSESSION_CHANGE | WM_POWERBROADCAST => {
-            let (controller, active) = {
+            {
                 let mut state = state_ref(hwnd).borrow_mut();
                 let changed = if message == WM_WTSSESSION_CHANGE {
                     state.session.change(wparam.0 as u32, lparam.0 as u32)
@@ -495,7 +495,10 @@ fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
                 if !changed {
                     return Some(LRESULT(1));
                 }
-                if !state.session.active() {
+                // Invalidate workers and queued commands before dropping the receipt.
+                let active = state.session.active();
+                state.controller.set_desktop_active(active);
+                if !active {
                     interrupt_quiet(&mut state);
                     if state.menu_open {
                         unsafe {
@@ -504,9 +507,7 @@ fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<
                         }
                     }
                 }
-                (state.controller.clone(), state.session.active())
-            };
-            controller.set_desktop_active(active);
+            }
             return Some(LRESULT(1));
         }
         WM_TIMER if wparam.0 == MENU_TIMER => {

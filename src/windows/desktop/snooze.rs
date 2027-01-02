@@ -100,12 +100,9 @@ pub(super) fn interrupt(request: &mut Option<Request>) -> Option<String> {
     if pending.opening {
         return None;
     }
-    Some(match receive(&pending, Instant::now()) {
-        Some(Ok(_)) => "Previous quiet change confirmed before the session changed.".into(),
-        Some(Err(e)) => format!("Previous quiet change: {e}"),
-        None => "Session changed before confirmation. Check current quiet reasons before retrying."
-            .into(),
-    })
+    // An interrupted receipt cannot establish whether the mutation took effect.
+    // A subsequent status read describes current state, not that operation.
+    Some("Session changed. Previous quiet command outcome unknown. Check klicky quiet status before retrying.".into())
 }
 
 fn confirmed_status(result: Result<Status>, warning: &mut Option<String>) -> Option<Status> {
@@ -290,11 +287,11 @@ mod tests {
             Some(status)
         );
         assert!(warning.is_none());
-        assert!(notice.contains("before confirmation"));
+        assert!(notice.contains("outcome unknown"));
     }
 
     #[test]
-    fn session_loss_preserves_delivered_feedback_and_drops_open_requests() {
+    fn session_loss_never_infers_mutation_from_unpolled_reply() {
         for opening in [false, true] {
             let (tx, reply) = bounded(1);
             tx.send(Ok(
@@ -312,8 +309,31 @@ mod tests {
             if opening {
                 assert!(feedback.is_none())
             } else {
-                assert!(feedback.unwrap().contains("confirmed"))
+                assert!(feedback.unwrap().contains("outcome unknown"))
             }
+        }
+    }
+
+    #[test]
+    fn interrupted_mutation_reports_unknown_once_even_after_disconnect() {
+        for disconnected in [false, true] {
+            let (tx, reply) = bounded(1);
+            if disconnected {
+                drop(tx);
+            }
+            let mut pending = Some(Request {
+                reply,
+                deadline: Instant::now() + Duration::from_secs(1),
+                opening: false,
+                reopen: true,
+            });
+            let notice = interrupt(&mut pending).unwrap();
+            assert!(notice.contains("outcome unknown"));
+            assert!(notice.contains("Check klicky quiet status before retrying"));
+            for claim in ["applied", "cancelled", "confirmed"] {
+                assert!(!notice.contains(claim));
+            }
+            assert!(interrupt(&mut pending).is_none());
         }
     }
 

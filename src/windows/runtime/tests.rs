@@ -38,6 +38,68 @@ fn tray_state() -> (State, Controller) {
 }
 
 #[test]
+fn stale_worker_cannot_enqueue_snooze_after_unlock() {
+    use crate::quiet::control::Command as Quiet;
+    let (state, controller) = tray_state();
+    let old = controller.desktop_epoch();
+    let (release, wait) = bounded(1);
+    let worker = controller.clone();
+    let delayed = std::thread::spawn(move || {
+        wait.recv().unwrap();
+        worker.tray_quiet(
+            Command::Quiet {
+                command: Quiet::Snooze { minutes: 60 },
+            },
+            deadline(),
+            old,
+        )
+    });
+    controller.set_desktop_active(false);
+    assert!(controller
+        .tray_quiet(
+            Command::Pause { paused: true },
+            deadline(),
+            controller.desktop_epoch()
+        )
+        .is_err());
+    controller.set_desktop_active(true);
+    release.send(()).unwrap();
+    assert!(delayed.join().unwrap().is_err());
+    assert!(state.commands.is_empty());
+}
+
+#[test]
+fn stale_cancel_at_dispatch_cannot_clear_new_snooze() {
+    use crate::quiet::control::Command as Quiet;
+    let (mut state, controller) = tray_state();
+    let submit = |command| {
+        controller
+            .tray_quiet(
+                Command::Quiet { command },
+                deadline(),
+                controller.desktop_epoch(),
+            )
+            .unwrap()
+    };
+    let old = submit(Quiet::CancelSnooze {});
+    let stale = state.commands.try_recv().unwrap();
+    controller.set_desktop_active(false);
+    controller.set_desktop_active(true);
+    let fresh = submit(Quiet::Snooze { minutes: 5 });
+    state.command(state.commands.try_recv().unwrap());
+    assert!(matches!(fresh.try_recv(), Ok(Outcome::Quiet { .. })));
+    state.command(stale);
+    assert!(matches!(
+        old.try_recv(),
+        Ok(Outcome::Failure {
+            code: ErrorCode::Unavailable,
+            ..
+        })
+    ));
+    assert!(state.quiet.reasons().snoozed);
+}
+
+#[test]
 fn tray_rejects_delayed_workers_and_queued_mutations_after_reactivation() {
     let (mut state, controller) = tray_state();
     let old = controller.desktop_epoch();
